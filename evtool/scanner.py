@@ -38,6 +38,13 @@ class EVBet:
     # book-comparison data for this exact market/selection/line (see build_quotes)
     quotes: list = field(default_factory=list)
     other_lines: list = field(default_factory=list)
+    # grading data for the paper-trading ledger (evtool/paper.py)
+    market_key: str = ""         # Odds API market key, e.g. "h2h", "player_points"
+    outcome: str = ""            # the outcome name as the book lists it ("Over", team name, ...)
+    point: float | None = None   # the line (None for moneylines)
+    player: str = ""             # player prop: the player's name
+    home_team: str = ""
+    away_team: str = ""
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -431,10 +438,14 @@ def build_quotes(idx: dict, market_key: str, lk, name: str, fair_p: float, *, re
 
 def scan_events(events: list[dict], sport_label: str, cfg: dict, now: datetime | None = None,
                 markets: list[str] | None = None, props: bool = False,
-                age_now: datetime | None = None) -> list[EVBet]:
+                age_now: datetime | None = None, snapshots: list | None = None) -> list[EVBet]:
     """Scan already-fetched events. `markets` limits which market keys are
     evaluated; `props=True` switches to prop rules (consensus minimum and
-    DFS pick'em break-even comparison)."""
+    DFS pick'em break-even comparison).
+
+    `snapshots` (optional list) receives one dict per priced outcome of a standard
+    sportsbook, +EV or not: the current fair probability and price. The paper-trading
+    ledger uses it to track closing line value on bets it already holds."""
     from . import dfs
 
     now = now or datetime.now(timezone.utc)
@@ -506,6 +517,10 @@ def scan_events(events: list[dict], sport_label: str, cfg: dict, now: datetime |
                             kelly = round(min(dv.kelly_fraction(p, eff, sc.get("kelly_multiplier", 0.25)) * 100,
                                               sc.get("max_kelly_pct", 100.0)), 2)
                             detail_row = detail
+                        if snapshots is not None and not is_dfs:
+                            snapshots.append({"event_id": ev["id"], "market_key": mkey,
+                                              "selection": selection_label(mkey, o), "book_key": tkey,
+                                              "fair_prob": round(p, 6), "eff_decimal": round(eff, 4)})
                         if evp <= (dfs_min_edge if is_dfs else min_ev) or evp > max_ev:
                             continue
                         quotes, other_lines = build_quotes(
@@ -528,6 +543,9 @@ def scan_events(events: list[dict], sport_label: str, cfg: dict, now: datetime |
                             book_last_update=m["last_update"] or "",
                             is_prop=props, is_dfs=is_dfs,
                             quotes=quotes, other_lines=other_lines,
+                            market_key=mkey, outcome=name, point=_point_of(mkey, o),
+                            player=o.get("description", "") if props else "",
+                            home_team=ev.get("home_team", ""), away_team=ev.get("away_team", ""),
                         ))
     out = [b for b in out if b.book_key not in never_target]  # belt and braces
     out.sort(key=lambda b: b.ev_pct, reverse=True)

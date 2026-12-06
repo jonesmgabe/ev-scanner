@@ -311,6 +311,7 @@ def build(a, cfg) -> int:
 
     # 3. scan
     new_rows, refreshed, done = [], set(), []
+    snaps: list[dict] = []          # fair price of every priced outcome, for the paper ledger's CLV tracking
     if not bud["skip"]:
         api.max_credits_per_run = bud["cap"]
         main_books, _ = ev.bookmaker_list(cfg, props=False)
@@ -324,7 +325,7 @@ def build(a, cfg) -> int:
             ts = datetime.fromtimestamp(api.last_fetched_at, UTC)
             scope = f"{m['sport']}:main"
             for b in scan_events(data, m["sport"].upper(), cfg, now=now, markets=m["markets"],
-                                 age_now=ts if a.offline else None):
+                                 age_now=ts if a.offline else None, snapshots=snaps):
                 new_rows.append(b.to_dict() | {"scope": scope, "scanned_at": ts.isoformat(), "carried": False})
             refreshed.add(scope); done.append(f"{m['sport'].upper()} main markets ({len(data)} games)")
         for p in plan["props"]:
@@ -336,7 +337,7 @@ def build(a, cfg) -> int:
             ts = datetime.fromtimestamp(api.last_fetched_at, UTC)
             scope = f"{p['sport']}:props:{e['id']}"
             for b in scan_events([d], p["sport"].upper(), cfg, now=now, markets=p["markets"], props=True,
-                                 age_now=ts if a.offline else None):
+                                 age_now=ts if a.offline else None, snapshots=snaps):
                 new_rows.append(b.to_dict() | {"scope": scope, "scanned_at": ts.isoformat(), "carried": False})
             refreshed.add(scope)
             done.append(f"{p['sport'].upper()} props: {e['away_team']} @ {e['home_team']} ({', '.join(p['markets'])})")
@@ -365,6 +366,20 @@ def build(a, cfg) -> int:
             continue
         carried.append(r | {"carried": True})
     rows = sorted(new_rows + carried, key=lambda r: r["ev_pct"], reverse=True)
+
+    # paper-trading ledger: log new flagged bets, refresh fair prices of open bets (CLV). Never breaks the scan.
+    ledger_path = getattr(a, "paper_ledger", "") or ""
+    if ledger_path and refreshed and not a.offline:
+        try:
+            from evtool import paper
+            pc = cfg.get("paper", {})
+            ledger = paper.load_ledger(Path(ledger_path))
+            ps = paper.update_from_scan(ledger, new_rows, snaps, now, float(pc.get("bankroll", 1000.0)))
+            paper.save_ledger(Path(ledger_path), ledger)
+            notes.append(f"Paper ledger: {ps['new']} new bets logged, {ps['seen_again']} already tracked, "
+                         f"{ps['clv_updates']} closing-price updates ({len(ledger)} rows total).")
+        except Exception as e:
+            notes.append(f"Paper ledger update failed ({type(e).__name__}); the scan itself is unaffected.")
 
     for s in refreshed:
         state.setdefault("last_scanned", {})[s] = now.isoformat()
@@ -457,6 +472,7 @@ def main(argv=None) -> int:
     ap.add_argument("--max-prop-events", default="", help="manual: soonest games to pull props for")
     ap.add_argument("--prop-markets", default="", help="manual: override prop market keys")
     ap.add_argument("--offline", action="store_true", help="cached data only (testing)")
+    ap.add_argument("--paper-ledger", default="", help="CSV path: append flagged bets to the paper-trading ledger (blank = off)")
     a = ap.parse_args(argv)
     if a.max_credits is not None and a.max_credits <= 0:
         a.max_credits = None

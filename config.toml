@@ -299,6 +299,14 @@ wnba = ["player_points", "player_rebounds"]
 nhl  = ["player_shots_on_goal", "player_points"]
 mlb  = ["pitcher_strikeouts", "batter_total_bases"]
 
+[paper]
+# Paper-trading tracker (evtool/paper.py): ledger at data/paper_ledger.csv, results at site/paper/.
+# Grading uses ESPN's free public JSON = 0 Odds API credits. Paper only: nothing is ever bet.
+bankroll = 1000.0              # notional bankroll for quarter-Kelly stakes (flat, not compounded)
+give_up_days = 7               # retry grading this long, then mark the bet `ungraded` (never guessed)
+min_age_hours = 2              # don't try to grade until this long after the start
+my_books = ["draftkings", "fanduel", "williamhill_us", "espnbet"]   # the 'my books' view
+
 [budget]
 # Budget guard (reads x-requests-used/remaining from the free /sports call before each run).
 # Per-run cap = min(max_credits_per_run, what's left today under max_credits_per_day,

@@ -98,6 +98,7 @@ footer{color:var(--muted);font-size:12px;padding:0 28px 28px}
 </style></head><body>
 <header>
 <h1><span>+EV</span> Scanner</h1>
+<div class="meta"><a href="paper/" style="color:var(--acc2)">Paper-trading results</a> · <a href="arb/arbs.html" style="color:var(--acc2)">NBA prop arb board</a></div>
 <div class="status">__STATUS__</div>
 <div class="live" id="live"></div>
 <div class="meta">__META__</div>

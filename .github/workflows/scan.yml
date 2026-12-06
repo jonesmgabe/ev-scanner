@@ -51,7 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: read
+      contents: write       # commits data/paper_ledger.csv back to main after each run
       actions: write        # keep-alive call below (stops GitHub pausing schedules after 60 quiet days)
     outputs:
       run: ${{ steps.gate.outputs.run }}
@@ -93,7 +93,7 @@ jobs:
           MAX_PROP_EVENTS: ${{ github.event.inputs.max_prop_events || '' }}
           PROP_MARKETS: ${{ github.event.inputs.prop_markets || '' }}
           SITE_URL: ${{ steps.pages.outputs.base_url }}
-        run: python3 site_run.py build --out site --prev-url "$SITE_URL" --event "$EVENT" --max-credits "$MAX_CREDITS" --sports "$SPORTS" --props-sports "$PROPS_SPORTS" --max-prop-events "$MAX_PROP_EVENTS" --prop-markets "$PROP_MARKETS"
+        run: python3 site_run.py build --out site --prev-url "$SITE_URL" --event "$EVENT" --max-credits "$MAX_CREDITS" --sports "$SPORTS" --props-sports "$PROPS_SPORTS" --max-prop-events "$MAX_PROP_EVENTS" --prop-markets "$PROP_MARKETS" --paper-ledger data/paper_ledger.csv
 
       - name: NBA prop arb scan (evening pre-tip slot only)
         if: steps.gate.outputs.run == 'true' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '10 22 * * *' || github.event.schedule == '10 23 * * *')
@@ -115,6 +115,30 @@ jobs:
             done
             ls -la site/arb || true
           fi
+
+      # Paper-trading tracker: grade finished games (free ESPN box scores, 0 Odds API credits) and
+      # publish site/paper. The ledger lives in the repo, so the page is rebuilt from it on EVERY run
+      # and never 404s between scans. If grading fails, the page is still rebuilt from the ledger.
+      - name: Paper trading - grade finished games and publish site/paper
+        if: steps.gate.outputs.run == 'true'
+        continue-on-error: true
+        run: python3 -m evtool.paper settle --ledger data/paper_ledger.csv --out site/paper || python3 -m evtool.paper page --ledger data/paper_ledger.csv --out site/paper
+
+      - name: Paper trading - commit the ledger back to main
+        if: steps.gate.outputs.run == 'true'
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/paper_ledger.csv
+          if git diff --cached --quiet; then echo "ledger unchanged"; exit 0; fi
+          git commit -m "Paper ledger update $(date -u +'%Y-%m-%d %H:%M') UTC"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin main && git push origin HEAD:main && exit 0
+            echo "push attempt $i failed, retrying"; sleep 4
+          done
+          echo "::warning::could not push the paper ledger; this run's entries are lost"
+          exit 1
 
       - name: Check the site contains no secrets
         if: steps.gate.outputs.run == 'true'
