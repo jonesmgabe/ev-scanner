@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalshi RFQ SGP EV calculator · +EV Scanner</title>
+<style>
+:root{--bg:#0e1116;--panel:#161b22;--panel2:#11161d;--line:#262c36;--text:#e6edf3;--muted:#8b949e;--acc:#3fb950;--acc2:#58a6ff;--neg:#f85149;--warn:#ffd479}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:760px;margin:0 auto;padding:16px 12px 32px}
+header{padding-bottom:6px}
+h1{margin:0;font-size:21px;font-weight:650} h1 span{color:var(--acc)}
+h2{font-size:15px;margin:0 0 10px}
+a{color:var(--acc2)}
+.meta{color:var(--muted);font-size:12.5px;margin-top:4px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.full{grid-column:1/-1}
+label.f{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+input[type=text],input[type=number],select{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:10px;font-size:16px;font-variant-numeric:tabular-nums}
+input:focus,select:focus{outline:2px solid #1f4b7a;border-color:var(--acc2)}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{flex:1;background:var(--panel2);color:var(--muted);border:0;padding:9px 6px;font-size:13px;cursor:pointer}
+.seg button.on{background:#1f3a5f;color:var(--text);font-weight:650}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.chips button{background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer}
+.chips button.on{border-color:var(--acc2);color:var(--text);background:#1f3a5f}
+.vigrow{display:flex;gap:8px;align-items:center}
+.vigrow input[type=range]{flex:1;accent-color:var(--acc2)}
+.vigrow input[type=number]{width:84px}
+.hint{color:var(--muted);font-size:11.5px;margin-top:4px}
+.verdict{border-radius:10px;padding:14px 14px;margin-top:12px;border:1px solid var(--line);background:var(--panel)}
+.verdict .v{font-size:24px;font-weight:750;letter-spacing:.3px}
+.verdict .s{font-size:13px;margin-top:2px;opacity:.9}
+.verdict.hit{background:#0f2a17;border-color:#238636;color:#7ee787}
+.verdict.marg{background:#3a2a05;border-color:#7d5a00;color:var(--warn)}
+.verdict.pass{background:#3a1416;border-color:#8b2529;color:#ff7b72}
+.verdict.none{color:var(--muted)}
+.out{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.o{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.o .k{color:var(--muted);font-size:11.5px}
+.o .v{font-size:18px;font-weight:650;font-variant-numeric:tabular-nums}
+.o .d{color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}
+.o.wide{grid-column:1/-1}
+.pos{color:var(--acc)} .neg{color:var(--neg)} .warn{color:var(--warn)}
+details{margin-top:12px;color:var(--muted);font-size:12.5px}
+details summary{cursor:pointer;color:var(--acc2)}
+details p,details li{margin:6px 0}
+footer{color:var(--muted);font-size:12px;margin-top:18px}
+@media (min-width:700px){main{padding:22px 20px 40px} h1{font-size:23px}}
+@media (max-width:380px){.out,.grid{grid-template-columns:1fr}}
+</style></head><body>
+<main>
+<header>
+<h1><span>Kalshi RFQ</span> SGP EV calculator</h1>
+<div class="meta"><a href="../">← Live +EV board</a> · <a href="../paper/">Paper-trading results</a> · <a href="../arb/arbs.html">NBA prop arb board</a></div>
+<div class="meta">Benchmark a Kalshi combo (RFQ) quote against the same FanDuel same-game parlay. Everything recalculates as you type.</div>
+</header>
+
+<section class="card">
+<h2>Inputs</h2>
+<div class="grid">
+  <div>
+    <label class="f" for="fd">FanDuel SGP odds (American)</label>
+    <input type="text" id="fd" inputmode="text" placeholder="+620" autocomplete="off" value="+620">
+  </div>
+  <div>
+    <label class="f" for="kq">Kalshi RFQ quote</label>
+    <input type="text" id="kq" inputmode="decimal" placeholder="12¢" autocomplete="off" value="12">
+    <div class="seg" style="margin-top:6px" id="qmode">
+      <button type="button" data-m="cents" class="on">Cents (1–99¢)</button>
+      <button type="button" data-m="american">American odds</button>
+    </div>
+  </div>
+
+  <div class="full">
+    <label class="f">FanDuel SGP vig (legs)</label>
+    <div class="chips" id="legs">
+      <button type="button" data-v="9" class="on">2 legs · 9%</button>
+      <button type="button" data-v="12">3 legs · 12%</button>
+      <button type="button" data-v="15">4+ legs · 15%</button>
+    </div>
+    <div class="vigrow">
+      <input type="range" id="vigR" min="0" max="30" step="0.5" value="9" aria-label="FanDuel SGP vig percent slider">
+      <input type="number" id="vig" min="0" max="60" step="0.5" value="9" aria-label="FanDuel SGP vig percent"> <span class="meta">%</span>
+    </div>
+    <div class="hint">Fair % = FanDuel implied % ÷ (1 + vig). Raise the vig if FanDuel's SGP looks juicier than usual.</div>
+  </div>
+
+  <div class="full">
+    <label class="f">Kalshi fee</label>
+    <div class="seg" id="feemode">
+      <button type="button" data-f="taker" class="on">Taker (0.07)</button>
+      <button type="button" data-f="maker">Maker (combo)</button>
+      <button type="button" data-f="custom">Custom</button>
+    </div>
+    <div class="grid" style="margin-top:8px">
+      <div id="customWrap" style="display:none">
+        <label class="f" for="customFee">Custom fee coefficient</label>
+        <input type="number" id="customFee" min="0" max="1" step="0.0025" value="0.07">
+        <div class="hint">Fee = coeff × C × P × (1−P). Use 0 for no fee.</div>
+      </div>
+      <div>
+        <label class="f" for="contracts">Contracts in the order</label>
+        <input type="number" id="contracts" min="1" step="1" value="100">
+        <div class="hint">Fee rounding depends on order size (see notes).</div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <label class="f" for="bank">Bankroll ($)</label>
+    <input type="number" id="bank" min="0" step="50" value="1000">
+  </div>
+  <div>
+    <label class="f" for="side">Kalshi side quoted</label>
+    <select id="side"><option value="yes">Combo Yes (the SGP hits)</option><option value="no">Combo No (buy No instead)</option></select>
+    <div class="hint">If No: enter the No price; it is compared to 1 − FanDuel fair %.</div>
+  </div>
+</div>
+</section>
+
+<div class="verdict none" id="verdict"><div class="v">Enter prices</div><div class="s">Fill in the FanDuel SGP odds and the Kalshi quote.</div></div>
+
+<section class="card">
+<h2>Results</h2>
+<div class="out" id="out">
+  <div class="o"><div class="k">FanDuel raw implied</div><div class="v" id="o_raw">—</div><div class="d" id="o_rawd"></div></div>
+  <div class="o"><div class="k">FanDuel de-vigged fair</div><div class="v" id="o_fair">—</div><div class="d" id="o_faird"></div></div>
+  <div class="o"><div class="k">Kalshi effective cost / contract</div><div class="v" id="o_cost">—</div><div class="d" id="o_costd"></div></div>
+  <div class="o"><div class="k">Net EV</div><div class="v" id="o_ev">—</div><div class="d" id="o_edge"></div></div>
+  <div class="o"><div class="k">Quarter-Kelly stake</div><div class="v" id="o_qk">—</div><div class="d" id="o_qkd"></div></div>
+  <div class="o"><div class="k">Half-Kelly stake</div><div class="v" id="o_hk">—</div><div class="d" id="o_hkd"></div></div>
+  <div class="o wide"><div class="k">Break-even Kalshi quote (incl. fee)</div><div class="v" id="o_be">—</div><div class="d">Any quote whose price + fee is below this is +EV.</div></div>
+</div>
+</section>
+
+<section class="card">
+<h2>2-Way arb check</h2>
+<div class="meta" style="margin-bottom:8px">Does the Kalshi RFQ plus the opposite side at a sportsbook lock in a profit? Enter the sportsbook odds on the <b>opposite</b> outcome of the Kalshi side above.</div>
+<div class="grid">
+  <div>
+    <label class="f" for="opp">Opposite-side sportsbook odds (FanDuel / DK / Caesars…)</label>
+    <input type="text" id="opp" inputmode="text" placeholder="-140" autocomplete="off">
+  </div>
+  <div>
+    <label class="f" for="arbCost">Uses Kalshi cost incl. fee</label>
+    <input type="text" id="arbCost" readonly value="—" tabindex="-1">
+  </div>
+</div>
+<div class="verdict none" id="arbv" style="padding:10px 12px"><div class="v" style="font-size:18px">Enter opposite odds</div><div class="s"></div></div>
+<div class="out" id="arbout">
+  <div class="o"><div class="k">Sportsbook opposite implied</div><div class="v" id="a_opp">—</div></div>
+  <div class="o"><div class="k">Combined cost (Kalshi + book)</div><div class="v" id="a_sum">—</div><div class="d">Under 100% = arb</div></div>
+  <div class="o"><div class="k">Locked profit</div><div class="v" id="a_roi">—</div><div class="d">% of total outlay</div></div>
+  <div class="o"><div class="k">Split per $100 payout</div><div class="v" id="a_split" style="font-size:15px">—</div><div class="d" id="a_splitd"></div></div>
+</div>
+</section>
+
+<details>
+<summary>Fee formula, math and assumptions</summary>
+<p><b>Kalshi fees</b> (Kalshi fee schedule, checked Dec 21, 2026): taker fee = round up(0.07 × C × P × (1−P)). The schedule text says the rounding brings fee + position cost to a centicent ($0.0001), but every published fee-table row (1 and 100 contracts) is the fee rounded up to the next cent, so this calculator rounds the order fee up to the cent, which is slightly conservative. Combos (excluding uncorrelated NFL) list maker fees at 50% of taker, so combo maker = 0.035 × C × P × (1−P). An RFQ quote you accept fills immediately, so it normally pays the taker fee.</p>
+<p><b>American odds</b>: implied = |o| / (|o| + 100) for negative, 100 / (o + 100) for positive. <b>De-vig</b>: fair = raw ÷ (1 + vig); fair American and fair Kalshi cents come from that fair probability.</p>
+<p><b>Net EV %</b> = fair win probability ÷ effective cost − 1. <b>Edge ¢</b> = (fair − effective cost) × 100 per contract. Verdict: +EV HIT at ≥ 2% net EV, MARGINAL between 0% and 2%, PASS at ≤ 0%.</p>
+<p><b>Kelly</b>: f* = (fair − cost) ÷ (1 − cost); stakes are ¼ and ½ of f* × bankroll. Stake is total cash outlay including fees; contracts = stake ÷ effective cost.</p>
+<p><b>Arb</b>: combined = Kalshi effective cost + sportsbook implied probability of the opposite side. Profit = 1 ÷ combined − 1. Sportsbook side ignores pushes/void rules; combo settlement rules can differ from the sportsbook's, so check both rulebooks before treating it as risk-free.</p>
+<p>The de-vigged FanDuel price is only as good as the vig estimate. For correlated combos, FanDuel's own correlation model can also be off, so treat MARGINAL as a lean, not a lock.</p>
+</details>
+<footer>Calculator only. No odds are fetched and nothing is placed.</footer>
+</main>
+
+<script>
+(function(){
+"use strict";
+const $ = id => document.getElementById(id);
+const state = { qmode: "cents", fee: "taker" };
+
+// ---------- pure math (also exported for tests) ----------
+function parseAmerican(s){
+  if (s == null) return null;
+  s = String(s).trim().replace(/[\u2212\u2013]/g, "-").replace(/^\+/, "");
+  if (!/^[-]?\d+(\.\d+)?$/.test(s)) return null;
+  const o = parseFloat(s);
+  if (!isFinite(o) || Math.abs(o) < 100) return null;
+  return o;
+}
+function americanToProb(o){ return o > 0 ? 100/(o+100) : -o/(-o+100); }
+function probToAmerican(p){
+  if (!(p > 0 && p < 1)) return "—";
+  const o = p >= 0.5 ? -100*p/(1-p) : 100*(1-p)/p;
+  const r = Math.round(o);
+  return (r > 0 ? "+" : "") + r;
+}
+function parseCents(s){
+  if (s == null) return null;
+  s = String(s).trim().replace(/[¢c]/gi, "");
+  if (!/^\d*\.?\d+$/.test(s)) return null;
+  let c = parseFloat(s);
+  if (c > 0 && c < 1 && /^0?\./.test(s)) c = c*100; // "0.12" meaning $0.12
+  if (!(c > 0 && c < 100)) return null;
+  return c/100;
+}
+const ceilTo = (x, unit) => Math.ceil(x/unit - 1e-9)*unit;
+// Kalshi fee for an order of C contracts at price P: model fee rounded up to the next cent,
+// which reproduces every row of the published fee table (1-contract and 100-contract columns).
+function kalshiFee(coeff, P, C){
+  C = Math.max(1, Math.round(C || 1));
+  const model = coeff * C * P * (1 - P);
+  const total = Math.round(ceilTo(model, 0.01) * 100) / 100;
+  return { total, per: total / C, contracts: C };
+}
+function evaluate(inp){
+  const fd = parseAmerican(inp.fd);
+  if (fd == null) return { ok:false, err:"Enter FanDuel SGP odds like +620 or -115." };
+  let P = inp.qmode === "american" ? (parseAmerican(inp.kq) == null ? null : americanToProb(parseAmerican(inp.kq))) : parseCents(inp.kq);
+  if (P == null) return { ok:false, err: inp.qmode === "american" ? "Enter the Kalshi quote as American odds (|odds| ≥ 100)." : "Enter the Kalshi quote in cents, between 1 and 99." };
+  const raw = americanToProb(fd);
+  const vig = Math.max(0, (parseFloat(inp.vig) || 0))/100;
+  let fair = Math.min(raw / (1 + vig), 0.9999);
+  if (inp.side === "no") fair = 1 - fair;
+  const coeff = inp.fee === "maker" ? 0.035 : inp.fee === "custom" ? Math.max(0, parseFloat(inp.customFee) || 0) : 0.07;
+  const fee = kalshiFee(coeff, P, inp.contracts);
+  const cost = P + fee.per;
+  const ev = fair / cost - 1;
+  const edge = (fair - cost) * 100;
+  const kelly = cost < 1 ? Math.max(0, (fair - cost) / (1 - cost)) : 0;
+  const bank = Math.max(0, parseFloat(inp.bank) || 0);
+  return { ok:true, fd, raw, vig, fair, P, coeff, fee, cost, ev, edge, kelly, bank,
+           qk: kelly*0.25*bank, hk: kelly*0.5*bank,
+           verdict: ev >= 0.02 ? "hit" : ev > 0 ? "marg" : "pass" };
+}
+function arb(cost, oppStr){
+  const o = parseAmerican(oppStr);
+  if (o == null || !(cost > 0)) return null;
+  const q = americanToProb(o);
+  const sum = cost + q;
+  return { o, q, sum, roi: 1/sum - 1, isArb: sum < 1 - 1e-12,
+           kShare: cost/sum, bShare: q/sum };
+}
+window.RFQ = { parseAmerican, americanToProb, probToAmerican, parseCents, kalshiFee, evaluate, arb };
+
+// ---------- UI ----------
+const pct = (x, d=2) => (x*100).toFixed(d) + "%";
+const cents = x => (x*100).toFixed(2).replace(/\.?0+$/, "") + "¢";
+const money = x => "$" + x.toFixed(2);
+const fmtEdge = e => Math.abs(e) < 0.005 ? "0.00" : (e > 0 ? "+" : "") + e.toFixed(2);
+function seg(id, key, attr, cb){
+  $(id).addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    state[key] = b.dataset[attr];
+    [...$(id).children].forEach(x => x.classList.toggle("on", x === b));
+    cb && cb(); calc();
+  });
+}
+seg("qmode", "qmode", "m", () => { $("kq").placeholder = state.qmode === "cents" ? "12¢" : "+733"; });
+seg("feemode", "fee", "f", () => { $("customWrap").style.display = state.fee === "custom" ? "" : "none"; });
+$("legs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  $("vig").value = b.dataset.v; $("vigR").value = b.dataset.v; markLegs(); calc();
+});
+function markLegs(){ [...$("legs").children].forEach(x => x.classList.toggle("on", parseFloat(x.dataset.v) === parseFloat($("vig").value))); }
+$("vigR").addEventListener("input", () => { $("vig").value = $("vigR").value; markLegs(); calc(); });
+$("vig").addEventListener("input", () => { $("vigR").value = Math.min(30, parseFloat($("vig").value) || 0); markLegs(); calc(); });
+
+function readInputs(){
+  return { fd: $("fd").value, kq: $("kq").value, qmode: state.qmode, vig: $("vig").value, fee: state.fee,
+           customFee: $("customFee").value, contracts: $("contracts").value, bank: $("bank").value, side: $("side").value };
+}
+function calc(){
+  const r = evaluate(readInputs());
+  const v = $("verdict");
+  const ids = ["o_raw","o_fair","o_cost","o_ev","o_qk","o_hk","o_be"];
+  if (!r.ok){
+    v.className = "verdict none"; v.innerHTML = '<div class="v">Enter prices</div><div class="s">' + r.err + '</div>';
+    ids.forEach(i => $(i).textContent = "—"); ["o_rawd","o_faird","o_costd","o_edge","o_qkd","o_hkd"].forEach(i => $(i).textContent = "");
+    $("arbCost").value = "—";
+    renderArb(null); return;
+  }
+  const labels = { hit:["+EV HIT","Kalshi quote beats FanDuel's de-vigged fair price after fees."],
+                   marg:["MARGINAL","Slightly +EV. Thin edge; sensitive to the vig estimate."],
+                   pass:["PASS","Kalshi quote is not cheaper than FanDuel's de-vigged fair price after fees."] };
+  v.className = "verdict " + r.verdict;
+  v.innerHTML = '<div class="v">' + labels[r.verdict][0] + '</div><div class="s">' + labels[r.verdict][1] +
+    ' Net EV ' + (r.ev*100).toFixed(2) + '% · edge ' + fmtEdge(r.edge) + '¢/contract.</div>';
+  const sideTxt = $("side").value === "no" ? " (No side)" : "";
+  $("o_raw").textContent = pct(r.raw);
+  $("o_rawd").textContent = (r.fd > 0 ? "+" : "") + r.fd + " · decimal " + (1/r.raw).toFixed(3);
+  $("o_fair").textContent = pct(r.fair) + sideTxt;
+  $("o_faird").textContent = "fair " + probToAmerican(r.fair) + " · fair Kalshi " + cents(r.fair) + " · vig " + (r.vig*100).toFixed(1) + "%";
+  $("o_cost").textContent = cents(r.cost);
+  $("o_costd").textContent = "quote " + cents(r.P) + " (" + probToAmerican(r.P) + ") + fee " + cents(r.fee.per) + " → " + probToAmerican(Math.min(r.cost, 0.9999)) +
+    " · fee on " + r.fee.contracts + " contract" + (r.fee.contracts > 1 ? "s" : "") + " = " + money(r.fee.total);
+  $("o_ev").textContent = (r.ev*100).toFixed(2) + "%";
+  $("o_ev").className = "v " + (r.ev >= 0.02 ? "pos" : r.ev > 0 ? "warn" : "neg");
+  $("o_edge").textContent = "edge " + fmtEdge(r.edge) + "¢ per contract";
+  $("o_qk").textContent = money(r.qk);
+  $("o_qkd").textContent = r.qk >= r.cost ? "≈ " + Math.floor(r.qk / r.cost) + " contracts · full Kelly " + pct(r.kelly,1) : r.qk > 0 ? "under 1 contract · full Kelly " + pct(r.kelly,1) : "no edge, no bet";
+  $("o_hk").textContent = money(r.hk);
+  $("o_hkd").textContent = r.hk >= r.cost ? "≈ " + Math.floor(r.hk / r.cost) + " contracts · bankroll " : r.hk > 0 ? "under 1 contract · bankroll " + money(r.bank) : "no edge, no bet";
+  // break-even quote: largest P with P + fee(P) <= fair
+  let lo = 0.0001, hi = 0.9999;
+  for (let i = 0; i < 60; i++){ const m = (lo+hi)/2; const c = m + kalshiFee(r.coeff, m, $("contracts").value).per; if (c <= r.fair) lo = m; else hi = m; }
+  $("o_be").textContent = cents(lo) + " (" + probToAmerican(lo) + ")";
+  $("arbCost").value = cents(r.cost) + " per contract";
+  renderArb(r.cost);
+}
+function renderArb(cost){
+  const a = $("arbv");
+  const o = cost == null ? null : arb(cost, $("opp").value);
+  if (!o){
+    a.className = "verdict none"; a.innerHTML = '<div class="v" style="font-size:18px">Enter opposite odds</div><div class="s">' + (cost == null ? "Fill in the main inputs first." : "American odds on the opposite outcome, e.g. -140.") + '</div>';
+    ["a_opp","a_sum","a_roi","a_split"].forEach(i => $(i).textContent = "—"); $("a_splitd").textContent = ""; return;
+  }
+  a.className = "verdict " + (o.isArb ? "hit" : "pass");
+  a.innerHTML = '<div class="v" style="font-size:18px">' + (o.isArb ? "ARB: +" + (o.roi*100).toFixed(2) + "% locked" : "NO ARB") + '</div><div class="s">' +
+    (o.isArb ? "Combined cost " + pct(o.sum) + " of the $1 payout." : "Combined cost " + pct(o.sum) + "; needs to be under 100%.") + '</div>';
+  $("a_opp").textContent = pct(o.q);
+  $("a_sum").textContent = pct(o.sum);
+  $("a_sum").className = "v " + (o.isArb ? "pos" : "neg");
+  $("a_roi").textContent = (o.roi >= 0 ? "+" : "") + (o.roi*100).toFixed(2) + "%";
+  $("a_split").textContent = "Kalshi " + money(o.kShare*100) + " · book " + money(o.bShare*100);
+  $("a_splitd").textContent = "Cash outlay incl. Kalshi fee, sized so either outcome pays $100.";
+}
+["fd","kq","vig","customFee","contracts","bank","side","opp"].forEach(i => { $(i).addEventListener("input", calc); $(i).addEventListener("change", calc); });
+calc();
+})();
+</script>
+</body></html>

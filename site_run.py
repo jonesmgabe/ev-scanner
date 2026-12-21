@@ -433,6 +433,12 @@ def build(a, cfg) -> int:
         '<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="robots" content="noindex,nofollow">', 1)
     (out / "index.html").write_text(doc)
     (out / "robots.txt").write_text("User-agent: *\nDisallow: /\n")
+    # Static calculator pages kept in the repo under web/ (e.g. web/rfq/index.html = Kalshi RFQ SGP EV
+    # calculator). Copied on every build so they are always part of the published site.
+    web = ROOT / "web"
+    if web.is_dir():
+        import shutil
+        shutil.copytree(web, out, dirs_exist_ok=True)
     (out / "site_data.json").write_text(json.dumps({
         "generated_utc": now.isoformat(), "last_good_utc": last_good, "bets": rows, "logic": logic,
         "state": state, "runs": runs_log}, separators=(",", ":")))
