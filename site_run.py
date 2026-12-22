@@ -439,6 +439,13 @@ def build(a, cfg) -> int:
     if web.is_dir():
         import shutil
         shutil.copytree(web, out, dirs_exist_ok=True)
+    # Kalshi NBA BYOTD / TD-Juice snapshot (web/byotd reads byotd/data.json). Free Kalshi public API,
+    # no Odds API credits. If Kalshi is unreachable, keep the snapshot committed under web/byotd/.
+    try:
+        from evtool.kalshi_byotd import write_snapshot
+        write_snapshot(out / "byotd" / "data.json", ROOT / "web" / "byotd" / "data.json")
+    except Exception as e:  # never fail the site build because of the snapshot
+        print(f"[byotd] snapshot refresh skipped: {e}")
     (out / "site_data.json").write_text(json.dumps({
         "generated_utc": now.isoformat(), "last_good_utc": last_good, "bets": rows, "logic": logic,
         "state": state, "runs": runs_log}, separators=(",", ":")))

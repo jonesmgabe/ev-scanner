@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>Kalshi RFQ SGP EV calculator · +EV Scanner</title>
 <style>
 :root{--bg:#0e1116;--panel:#161b22;--panel2:#11161d;--line:#262c36;--text:#e6edf3;--muted:#8b949e;--acc:#3fb950;--acc2:#58a6ff;--neg:#f85149;--warn:#ffd479}
@@ -52,7 +53,7 @@ footer{color:var(--muted);font-size:12px;margin-top:18px}
 <main>
 <header>
 <h1><span>Kalshi RFQ</span> SGP EV calculator</h1>
-<div class="meta"><a href="../">← Live +EV board</a> · <a href="../paper/">Paper-trading results</a> · <a href="../arb/arbs.html">NBA prop arb board</a></div>
+<div class="meta"><a href="../">← Live +EV board</a> · <a href="../byotd/">Kalshi BYOTD / TD Juice</a> · <a href="../paper/">Paper-trading results</a> · <a href="../arb/arbs.html">NBA prop arb board</a></div>
 <div class="meta">Benchmark a Kalshi combo (RFQ) quote against the same FanDuel same-game parlay. Everything recalculates as you type.</div>
 </header>
 
@@ -321,6 +322,28 @@ function renderArb(cost){
   $("a_splitd").textContent = "Cash outlay incl. Kalshi fee, sized so either outcome pays $100.";
 }
 ["fd","kq","vig","customFee","contracts","bank","side","opp"].forEach(i => { $(i).addEventListener("input", calc); $(i).addEventListener("change", calc); });
+
+// Prefill from the BYOTD / TD-Juice scanner: ?kq=<quote cents>&fair=<benchmark cents>&c=<contracts>.
+// The benchmark is entered as its American-odds equivalent with 0% vig, so "fair" equals that price.
+(function prefill(){
+  const qp = new URLSearchParams(location.search);
+  if (!qp.has("kq") && !qp.has("fair")) return;
+  const kq = parseFloat(qp.get("kq")), fair = parseFloat(qp.get("fair")), c = parseInt(qp.get("c") || "", 10);
+  if (kq > 0 && kq < 100){ state.qmode = "cents"; $("kq").value = String(kq);
+    [...$("qmode").children].forEach(x => x.classList.toggle("on", x.dataset.m === "cents")); }
+  if (fair > 0 && fair < 100){
+    const f = fair/100;
+    const am = f >= 0.5 ? -100*f/(1-f) : 100*(1-f)/f;
+    $("fd").value = (am > 0 ? "+" : "") + (Math.round(am*10)/10);
+    $("vig").value = "0"; $("vigR").value = "0"; markLegs();
+  }
+  if (c >= 1) $("contracts").value = String(c);
+  const n = document.createElement("div");
+  n.className = "meta"; n.id = "prefillNote";
+  n.innerHTML = 'Pre-filled from the <a href="../byotd/">BYOTD / TD Juice scanner</a>' +
+    (fair > 0 && fair < 100 ? ': benchmark = standalone TD ask ' + fair + '¢ (entered as American odds, vig set to 0%).' : '.');
+  document.querySelector("header").appendChild(n);
+})();
 calc();
 })();
 </script>

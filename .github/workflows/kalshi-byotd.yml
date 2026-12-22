@@ -1,0 +1,143 @@
+# Refresh the Kalshi NBA BYOTD / TD-Juice snapshot and republish the static site.
+#
+# Uses ONLY Kalshi's free public market-data API. It never calls The Odds API and
+# does not use ODDS_API_KEY. The current published site is taken from the latest
+# GitHub Pages artifact, then web/ (rfq, byotd, ...) is copied over it, the board's
+# nav link is ensured, and a fresh byotd/data.json is written before redeploying.
+#
+# Kalshi blocks browser cross-origin requests, so the page reads this snapshot.
+#
+# Times: 12:30 PM, 5:30 PM and 6:45 PM ET, each with an EDT (UTC-4) and an EST
+# (UTC-5) cron line; the gate step keeps only the one matching current DST.
+name: Kalshi BYOTD snapshot
+
+on:
+  schedule:
+    - cron: "30 16 * * *"   # 12:30 ET when UTC-4
+    - cron: "30 17 * * *"   # 12:30 ET when UTC-5
+    - cron: "30 21 * * *"   # 17:30 ET when UTC-4
+    - cron: "30 22 * * *"   # 17:30 ET when UTC-5
+    - cron: "45 22 * * *"   # 18:45 ET when UTC-4
+    - cron: "45 23 * * *"   # 18:45 ET when UTC-5
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "evtool/kalshi_byotd.py"
+      - "evtool/report.py"
+      - ".github/workflows/kalshi-byotd.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read         # download the latest published Pages artifact
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Gate (DST-aware schedule)
+        id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ "$EVENT" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; echo "manual/push run"; exit 0; fi
+          off=$(TZ=America/New_York date +%z)   # -0400 in EDT, -0500 in EST
+          case "$SCHEDULE" in
+            "30 16 * * *"|"30 21 * * *"|"45 22 * * *") want="-0400" ;;
+            *) want="-0500" ;;
+          esac
+          if [ "$off" = "$want" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; echo "DST match ($off)";
+          else echo "run=false" >> "$GITHUB_OUTPUT"; echo "other DST cron ($off), skipping"; fi
+
+      - name: Unit tests
+        if: ${{ steps.gate.outputs.run == 'true' }}
+        run: python3 -m unittest discover -s tests
+
+      - name: Start from the currently published site
+        if: ${{ steps.gate.outputs.run == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p site prev
+          id=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=github-pages&per_page=30" \
+                --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last | .id // empty')
+          if [ -n "$id" ]; then
+            gh api "repos/${{ github.repository }}/actions/artifacts/$id/zip" > prev/a.zip
+            (cd prev && unzip -q a.zip && { [ -f artifact.tar ] && tar -xf artifact.tar || true; })
+            cp -r prev/. site/
+            rm -rf site/a.zip site/artifact.tar
+            echo "started from artifact $id"
+          else
+            echo "no artifact found; mirroring the live site"
+            base="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}"
+            for f in index.html robots.txt site_data.json run_summary.json rfq/index.html arb/arbs.html arb/arbs.json arb/arbs.csv paper/index.html paper/ledger.csv paper/summary.json; do
+              mkdir -p "site/$(dirname "$f")"
+              curl -fsSL "$base/$f" -o "site/$f" || rm -f "site/$f"
+            done
+          fi
+          test -f site/index.html
+          ls -laR site | head -40
+
+      - name: Copy static pages (web/) and ensure the board links to BYOTD
+        if: ${{ steps.gate.outputs.run == 'true' }}
+        run: |
+          cp -r web/. site/
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("site/index.html"); s = p.read_text()
+          if 'href="byotd/"' not in s:
+              a = '<a href="rfq/" style="color:var(--acc2)">Kalshi RFQ SGP calculator</a>'
+              if a in s:
+                  s = s.replace(a, a + ' · <a href="byotd/" style="color:var(--acc2)">Kalshi BYOTD / TD Juice</a>', 1)
+              else:
+                  s = s.replace("</header>", '<div class="meta"><a href="byotd/">Kalshi BYOTD / TD Juice</a></div></header>', 1)
+              p.write_text(s)
+          PY
+
+      - name: Refresh Kalshi BYOTD snapshot (Kalshi public API only)
+        if: ${{ steps.gate.outputs.run == 'true' }}
+        run: python3 -m evtool.kalshi_byotd --out site/byotd/data.json --fallback web/byotd/data.json
+
+      - name: Check the site contains no secrets
+        if: ${{ steps.gate.outputs.run == 'true' }}
+        run: python3 tools/check_secrets.py site
+
+      - name: Upload Pages artifact
+        if: ${{ steps.gate.outputs.run == 'true' }}
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: ${{ needs.build.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
