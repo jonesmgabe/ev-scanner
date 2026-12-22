@@ -1,7 +1,7 @@
 """Kalshi NBA BYOTD / TD-Juice snapshot builder (free Kalshi public API only).
 
-Writes a compact JSON snapshot of open Kalshi NBA triple-double (KXNBA3D) and
-player points / rebounds / assists (KXNBAPTS / KXNBAREB / KXNBAAST) markets.
+Writes a compact JSON snapshot of open Kalshi NBA triple-double (KXNBA3D),
+double-double (KXNBA2D) and player points / rebounds / assists (KXNBAPTS / KXNBAREB / KXNBAAST) markets.
 The static page web/byotd/index.html reads this file, because Kalshi's API does
 not send CORS headers (browser requests from GitHub Pages are blocked) and also
 rejects requests that carry an Origin header.
@@ -29,7 +29,7 @@ BASES = (
     "https://api.elections.kalshi.com/trade-api/v2",
     "https://external-api.kalshi.com/trade-api/v2",
 )
-SERIES = {"td": "KXNBA3D", "pts": "KXNBAPTS", "reb": "KXNBAREB", "ast": "KXNBAAST"}
+SERIES = {"td": "KXNBA3D", "dd": "KXNBA2D", "pts": "KXNBAPTS", "reb": "KXNBAREB", "ast": "KXNBAAST"}
 UA = "Mozilla/5.0 (compatible; ev-scanner byotd snapshot)"
 # Kalshi sets occurrence_datetime about 3 hours after tip-off for NBA player props
 # (checked against the ESPN schedule on Dec 22, 2026), so tip ~= occurrence - 3h.
@@ -173,7 +173,7 @@ def build_snapshot(now: datetime | None = None) -> dict:
     def player(m, g):
         k = (g, _player_id(m))
         if k not in players:
-            players[k] = {"game": g, "id": k[1], "name": _player_name(m), "td": None,
+            players[k] = {"game": g, "id": k[1], "name": _player_name(m), "td": None, "dd": None,
                           "pts": {}, "reb": {}, "ast": {}}
         return players[k]
 
@@ -184,6 +184,15 @@ def build_snapshot(now: datetime | None = None) -> dict:
         p = player(m, g)
         p["name"] = _player_name(m)
         p["td"] = {"bid": _price(m, "bid"), "ask": _price(m, "ask"), "ticker": m.get("ticker")}
+
+    for m in raw["dd"]:
+        if m.get("status") not in (None, "active", "open"):
+            continue
+        g = game(m)
+        p = player(m, g)
+        if p["name"] in ("?", ""):
+            p["name"] = _player_name(m)
+        p["dd"] = {"bid": _price(m, "bid"), "ask": _price(m, "ask"), "ticker": m.get("ticker")}
 
     for stat in ("pts", "reb", "ast"):
         for m in raw[stat]:
@@ -231,8 +240,9 @@ def write_snapshot(out: Path, fallback: Path | None = None) -> int:
         return 1
     out.write_text(json.dumps(snap, separators=(",", ":")))
     n_td = sum(1 for p in snap["players"] if p["td"])
+    n_dd = sum(1 for p in snap["players"] if p["dd"])
     print(f"[byotd] wrote {out}: {len(snap['games'])} games, {len(snap['players'])} players, "
-          f"{n_td} triple-double markets, counts={snap['counts']}")
+          f"{n_td} triple-double markets, {n_dd} double-double markets, counts={snap['counts']}")
     return 0
 
 

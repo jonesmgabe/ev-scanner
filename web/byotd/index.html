@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Kalshi NBA BYOTD / TD Juice scanner · +EV Scanner</title>
+<title>Kalshi NBA BYOTD / TD Juice / DD combos scanner · +EV Scanner</title>
 <style>
 :root{--bg:#0e1116;--panel:#161b22;--panel2:#11161d;--line:#262c36;--text:#e6edf3;--muted:#8b949e;--acc:#3fb950;--acc2:#58a6ff;--neg:#f85149;--warn:#ffd479}
 *{box-sizing:border-box}
@@ -53,6 +53,9 @@ input:focus,select:focus{outline:2px solid #1f4b7a;border-color:var(--acc2)}
 .tag{display:inline-block;font-size:11px;border-radius:999px;padding:0 7px;margin-left:4px;border:1px solid var(--line);color:var(--muted)}
 .tag.easy{color:#7ee787;border-color:#238636}
 .tag.hard{color:var(--warn);border-color:#7d5a00}
+.tag.vsdd{color:var(--acc2);border-color:#1f4b7a}
+.grp{margin-top:10px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+@media (max-width:420px){.tabs button{font-size:12.5px;padding:10px 3px}}
 .testbtn{margin-top:8px;background:var(--panel2);color:var(--acc2);border:1px solid var(--line);border-radius:7px;padding:7px 10px;font-size:13px;cursor:pointer}
 .tester{margin-top:8px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px}
 .tester .row{display:flex;gap:8px;align-items:center}
@@ -76,7 +79,7 @@ footer{color:var(--muted);font-size:12px;margin-top:18px}
 <header>
 <h1><span>Kalshi NBA</span> BYOTD / TD Juice scanner</h1>
 <div class="meta"><a href="../">← Live +EV board</a> · <a href="../rfq/">RFQ EV Calculator</a> · <a href="../arb/arbs.html">NBA prop arb board</a></div>
-<div class="meta">Finds Kalshi triple-double combos to request by RFQ: a TD plus near-redundant 8+/10+ legs, and 3-leg build-your-own triple doubles.</div>
+<div class="meta">Finds Kalshi triple-double combos to request by RFQ: a TD plus near-redundant 8+/10+ legs, 3-leg build-your-own triple doubles, and Double Double + third-category combos.</div>
 </header>
 
 <div class="bar">
@@ -87,6 +90,7 @@ footer{color:var(--muted);font-size:12px;margin-top:18px}
 <div class="tabs" role="tablist">
   <button type="button" data-t="juice" class="on" role="tab">TD + redundant legs</button>
   <button type="button" data-t="byotd" role="tab">3-leg BYOTD</button>
+  <button type="button" data-t="dd" role="tab">DD + 3rd Cat</button>
 </div>
 
 <section class="card" style="margin-top:10px">
@@ -96,6 +100,7 @@ footer{color:var(--muted);font-size:12px;margin-top:18px}
     <label class="chk" id="thinWrap"><input type="checkbox" id="thin"> Show thin legs &lt;10¢ (often traps: the TD can come without that stat)</label>
     <label class="chk" id="easyWrap" style="display:none"><input type="checkbox" id="easy"> Only combos at least as easy as a triple double (10/10/10 or with an 8+ leg)</label>
     <label class="chk" id="tdOnlyWrap" style="display:none"><input type="checkbox" id="tdOnly" checked> Only players with a standalone TD market</label>
+    <label class="chk" id="ddTdWrap" style="display:none"><input type="checkbox" id="ddTd"> Only DD combos checked against the TD (hide plain DD juice)</label>
   </div>
   <div class="note" id="tabnote"></div>
 </section>
@@ -106,8 +111,11 @@ footer{color:var(--muted);font-size:12px;margin-top:18px}
   <summary>How to read this</summary>
   <p><b>TD + redundant legs:</b> about 99% of triple doubles are points/rebounds/assists, so adding <i>8+ REB</i> or <i>8+ AST</i> to a TD leg barely changes the chance it hits. If the RFQ quote for the combo comes back cheaper than buying the standalone TD, that difference is free juice. <b>Target</b> = the standalone TD ask. Legs priced under 10¢ are hidden by default because a cheap leg usually means the player's TD often comes <i>without</i> that stat.</p>
   <p><b>3-leg BYOTD:</b> PTS + REB + AST legs that together make a triple double (10/10/10) or an alt version. <i>Easier</i> combos (an 8+ leg) hit at least as often as the TD, so a quote below the TD ask is good. <i>Harder</i> combos (15+/20+ points) hit less often than the TD, so compare against the naive product and your own read, not just the TD ask.</p>
+  <p><b>DD + 3rd Cat:</b> a triple double always includes a double double, so <i>DD + 10+ X</i> hits whenever the TD hits, plus the games where the player gets 10+ X and exactly one of the other two stats to 10 (a DD, not a TD). So <i>DD + 10+ REB</i>, <i>DD + 10+ AST</i>, <i>DD + 10+ PTS</i> and <i>DD + 10+ REB + 10+ AST</i> all hit <b>at least as often as the TD</b>, and a Yes RFQ quote below the standalone TD ask is good. The 8+ versions are easier still. A DD combo can be the better buy when the RFQ maker prices it close to the TD while it covers extra outcomes.</p>
+  <p><b>Check the settlement rules:</b> if a player's DD can be credited on stats the PTS/REB/AST ladders don't count the same way (for example blocks or steals, or different stat-correction handling), <i>DD + 10+ X</i> is no longer guaranteed to cover the TD. Read each market's rules before treating the TD ask as a safe ceiling.</p>
+  <p><b>DD juice (vs DD):</b> adding a leg the player nearly always reaches when they get a DD (a high-priced 8+/10+ leg) barely changes the DD, so a combo quote below the standalone <b>DD ask</b> is juice, the same idea as TD + redundant legs. A DD does <i>not</i> guarantee any single stat, so legs under 10¢ are hidden by default. Combos tagged <span class="tag vsdd">vs DD</span> are checked against the DD ask; combos tagged <span class="tag easy">vs TD</span> are checked against the TD ask.</p>
   <p><b>Naive product</b> multiplies the legs' Yes asks as if they were independent. Correlated legs are worth more together than that, so treat it as a floor, not fair value.</p>
-  <p><b>Quote tester:</b> compares your RFQ Yes quote (plus Kalshi's taker fee, 0.07 × C × P × (1−P), rounded up to the cent, for the contract count you pick) with the standalone TD ask. Edge (¢) = TD ask − (quote + fee). Net EV % = edge ÷ (quote + fee). HIT means the combo is cheaper than buying the TD outright.</p>
+  <p><b>Quote tester:</b> compares your RFQ Yes quote (plus Kalshi's taker fee, 0.07 × C × P × (1−P), rounded up to the cent, for the contract count you pick) with the standalone TD ask (or the DD ask for <i>vs DD</i> combos). Edge (¢) = benchmark ask − (quote + fee). Net EV % = edge ÷ (quote + fee). HIT means the combo is cheaper than buying the TD outright.</p>
   <p><b>Data:</b> Kalshi's public API doesn't allow browser cross-origin requests, so this page reads a snapshot (<code>data.json</code>) built from Kalshi's public market data by a GitHub Action several times a day (and on every scheduled site build). Refresh Live reloads the newest published snapshot. Tip times are estimated from Kalshi's event timing. Check injuries and lineups before requesting quotes.</p>
 </details>
 <footer><a href="../rfq/">RFQ EV Calculator</a> · <a href="../">+EV Board</a></footer>
@@ -157,6 +165,7 @@ function fmtET(iso, withDay){
 }
 const legAsk = (p, stat, n) => { const l = p[stat] && p[stat][String(n)]; return l && l[1] != null && l[1] > 0 ? l : null; };
 const tdAsk = p => p.td && p.td.ask != null && p.td.ask > 0 ? p.td.ask : null;
+const ddAsk = p => p.dd && p.dd.ask != null && p.dd.ask > 0 && p.dd.ask < 100 ? p.dd.ask : null;
 
 function gameOf(key){ return (state.data.games || []).find(g => g.key === key) || { key, label: key }; }
 function gameLabel(key){ const g = gameOf(key); return g.label + (g.tip_utc ? " · " + fmtET(g.tip_utc) : ""); }
@@ -198,12 +207,53 @@ function byotdRows(p, easyOnly){
   return out;
 }
 
+// ---------- tab 3: DD + 3rd category ----------
+// Every triple double (PTS/REB/AST) is a double double, so DD + a 10+ (or 8+) leg in any
+// category hits at least as often as the TD: benchmark = standalone TD ask.
+// DD + a leg the player usually reaches in a DD is near-redundant: benchmark = standalone DD ask.
+const DD_TD = [
+  { legs: [["reb",10],["ast",10]] },
+  { legs: [["ast",10]] }, { legs: [["reb",10]] }, { legs: [["pts",10]] },
+  { legs: [["reb",8],["ast",8]] },
+  { legs: [["ast",8]] }, { legs: [["reb",8]] }, { legs: [["pts",8]] },
+];
+const DD_JUICE = [["reb",8],["ast",8],["pts",10],["reb",10],["ast",10],["pts",8]];
+const legTxt = ([s, n]) => n + "+ " + STAT_LBL[s];
+function ddRows(p, showThin, tdOnlyCombos){
+  if (!p.dd) return null;
+  const dda = ddAsk(p), tda = tdAsk(p);
+  const vsTD = [], vsDD = [];
+  for (const c of DD_TD){
+    const ls = c.legs.map(([s, n]) => legAsk(p, s, n));
+    if (ls.some(l => !l)) continue;
+    const thin = ls.some(l => l[1] < THIN);
+    if (thin && !showThin) continue;
+    const asks = ls.map(l => l[1]);
+    vsTD.push({ label: "DD + " + c.legs.map(legTxt).join(" + "), short: c.legs.map(([s, n]) => s[0] + n).join("-"),
+                legs: asks, bench: "TD", fair: tda, thin,
+                prod: dda == null ? null : product([dda, ...asks]) });
+  }
+  if (!tdOnlyCombos){
+    for (const [s, n] of DD_JUICE){
+      const l = legAsk(p, s, n);
+      if (!l) continue;
+      const thin = l[1] < THIN;
+      if (thin && !showThin) continue;
+      vsDD.push({ label: "DD + " + legTxt([s, n]), short: "j" + s[0] + n, legs: [l[1]], bench: "DD", fair: dda, thin,
+                  prod: dda == null ? null : product([dda, l[1]]) });
+    }
+    vsDD.sort((a, b) => b.legs[0] - a.legs[0]);
+  }
+  if (!vsTD.length && !vsDD.length) return null;
+  return { vsTD, vsDD, ddAsk: dda, tdAsk: tda };
+}
+
 // ---------- rendering ----------
-function testerHTML(id, fairC, label){
+function testerHTML(id, fairC, label, bench){
   const open = state.open[id];
   let h = '<button type="button" class="testbtn" data-test="' + esc(id) + '">' + (open ? "Hide quote tester" : "Test RFQ quote") + '</button>';
   if (!open) return h;
-  h += '<div class="tester" data-tester="' + esc(id) + '" data-fair="' + (fairC == null ? "" : fairC) + '">' +
+  h += '<div class="tester" data-tester="' + esc(id) + '" data-fair="' + (fairC == null ? "" : fairC) + '" data-bench="' + esc(bench || "TD") + '">' +
        '<div class="row"><input type="text" inputmode="decimal" placeholder="Kalshi RFQ Yes quote (¢)" value="' + esc(open.q || "") + '" data-q="' + esc(id) + '" aria-label="Kalshi RFQ Yes quote in cents">' +
        '<select data-c="' + esc(id) + '" aria-label="Contracts" style="width:auto"><option value="1"' + (state.contracts == 1 ? " selected" : "") + '>1 ct</option><option value="10"' + (state.contracts == 10 ? " selected" : "") + '>10 ct</option><option value="100"' + (state.contracts == 100 ? " selected" : "") + '>100 ct</option></select></div>' +
        '<div class="tres" data-res="' + esc(id) + '"></div>' +
@@ -220,13 +270,14 @@ function testerResult(box){
   if (q != null && q > 0 && q < 1 && /^0?\./.test(raw)) q *= 100;
   if (state.open[id]) state.open[id].q = inp.value;
   if (q == null || !(q > 0 && q < 100)){ res.innerHTML = '<span class="badge none">—</span> Enter the RFQ Yes quote in cents (1–99).'; return; }
-  if (fairC == null){ res.innerHTML = '<span class="badge none">NO TD</span> No standalone TD market to compare against.'; return; }
+  const bench = box.dataset.bench || "TD";
+  if (fairC == null){ res.innerHTML = '<span class="badge none">NO ' + bench + '</span> No standalone ' + bench + ' market to compare against.'; return; }
   const C = parseInt(box.querySelector("select").value, 10) || 1;
   const r = testQuote(q, fairC, C);
   const link = "../rfq/?kq=" + encodeURIComponent(q) + "&fair=" + encodeURIComponent(fairC) + "&c=" + C;
   res.innerHTML = '<span class="badge ' + (r.hit ? "hit" : "pass") + '">' + (r.hit ? "HIT" : "PASS") + '</span> ' +
     'Net EV <b class="' + (r.ev > 0 ? "pos" : "neg") + '">' + (r.ev >= 0 ? "+" : "") + (r.ev*100).toFixed(1) + '%</b> · Edge <b class="' + (r.edge > 0 ? "pos" : "neg") + '">' + (r.edge >= 0 ? "+" : "") + r.edge.toFixed(2) + '¢</b>' +
-    '<br>Quote ' + fmtC(q) + ' + fee ' + fmtC(Math.round(r.fee.per*10000)/100) + ' = ' + fmtC(Math.round(r.cost*10000)/100) + ' vs TD ask ' + fmtC(fairC) +
+    '<br>Quote ' + fmtC(q) + ' + fee ' + fmtC(Math.round(r.fee.per*10000)/100) + ' = ' + fmtC(Math.round(r.cost*10000)/100) + ' vs ' + bench + ' ask ' + fmtC(fairC) +
     '<br><a class="lnk" href="' + link + '">Open in RFQ EV Calculator →</a>';
 }
 
@@ -243,7 +294,28 @@ function render(){
   const players = state.data.players || [];
   const tipOf = k => (gameOf(k).tip_utc || "9");
   let html = "", n = 0;
-  if (state.tab === "juice"){
+  if (state.tab === "dd"){
+    const showThin = $("thin").checked, tdOnlyC = $("ddTd").checked;
+    const rows = players.filter(p => p.dd && passesFilters(p)).map(p => ({ p, r: ddRows(p, showThin, tdOnlyC) })).filter(x => x.r)
+      .sort((a, b) => tipOf(a.p.game).localeCompare(tipOf(b.p.game)) || ((b.r.ddAsk || 0) - (a.r.ddAsk || 0)));
+    for (const { p, r } of rows){
+      n++;
+      const dd = p.dd || {};
+      html += '<div class="p"><div class="hd"><div class="nm">' + esc(p.name) + '</div><div class="gm">' + esc(gameLabel(p.game)) + '</div></div>' +
+        '<div class="kv two"><div class="o"><div class="k">DD Yes bid / ask</div><div class="v">' + fmtC(dd.bid) + ' / ' + fmtC(dd.ask) + '</div></div>' +
+        '<div class="o"><div class="k">TD Yes bid / ask</div><div class="v">' + (p.td ? fmtC(p.td.bid) + " / " + fmtC(p.td.ask) : "not listed") + '</div></div></div>';
+      if (r.vsTD.length){
+        html += '<div class="grp">DD → triple-double style · vs TD ask</div>';
+        for (const c of r.vsTD) html += ddComboHTML(p, c);
+      }
+      if (r.vsDD.length){
+        html += '<div class="grp">DD + leg juice · vs DD ask</div>';
+        for (const c of r.vsDD) html += ddComboHTML(p, c);
+      }
+      html += '</div>';
+    }
+    $("tabnote").textContent = n + " player" + (n === 1 ? "" : "s") + " with a Double Double market. DD + a 10+/8+ leg hits at least as often as the TD: a Yes quote under the TD ask is good. DD + leg juice: good if the quote is under the DD ask.";
+  } else if (state.tab === "juice"){
     const showThin = $("thin").checked;
     const rows = players.filter(p => p.td && passesFilters(p)).map(p => ({ p, r: juiceRows(p, showThin) })).filter(x => x.r)
       .sort((a, b) => tipOf(a.p.game).localeCompare(tipOf(b.p.game)) || ((b.r.tdAsk || 0) - (a.r.tdAsk || 0)));
@@ -283,16 +355,30 @@ function render(){
   }
   if (!n){
     const tdCount = players.filter(p => p.td).length;
+    const ddCount = players.filter(p => p.dd).length;
+    const thinTab = state.tab === "juice" || state.tab === "dd";
     html = '<div class="empty">' + (!players.length ? "No open Kalshi NBA player markets in the latest snapshot. Kalshi usually posts the day's NBA props in the morning ET." :
-      (!tdCount && state.tab === "juice" ? "No open Kalshi NBA triple-double (KXNBA3D) markets in the latest snapshot." : "No matches for these filters." + (state.tab === "juice" && !$("thin").checked ? " Try “Show thin legs <10¢”." : ""))) + '</div>';
+      (!tdCount && state.tab === "juice" ? "No open Kalshi NBA triple-double (KXNBA3D) markets in the latest snapshot." :
+      (!ddCount && state.tab === "dd" ? "No open Kalshi NBA double-double (KXNBA2D) markets in the latest snapshot." : "No matches for these filters." + (thinTab && !$("thin").checked ? " Try “Show thin legs <10¢”." : "")))) + '</div>';
   }
   list.innerHTML = html;
   list.querySelectorAll("[data-tester]").forEach(testerResult);
 }
-function targetText(tda){
-  if (tda == null) return '<span class="meta">No standalone TD ask.</span>';
+function targetText(tda, bench){
+  bench = bench || "TD";
+  if (tda == null) return '<span class="meta">No standalone ' + bench + ' ask.</span>';
   const mx = maxHitQuote(tda, state.contracts);
-  return 'Target RFQ quote: <b>' + (mx == null ? "none beats it after fees" : "≤ " + mx + "¢") + '</b> <span class="meta">(below the ' + fmtC(tda) + ' TD ask after taker fee' + (state.contracts > 1 ? ", " + state.contracts + "-contract order" : ", 1-contract order") + '; raw quote under ' + fmtC(tda) + ')</span>';
+  return 'Target RFQ quote <span class="meta">vs ' + bench + '</span>: <b>' + (mx == null ? "none beats it after fees" : "≤ " + mx + "¢") + '</b> <span class="meta">(below the ' + fmtC(tda) + ' ' + bench + ' ask after taker fee' + (state.contracts > 1 ? ", " + state.contracts + "-contract order" : ", 1-contract order") + '; raw quote under ' + fmtC(tda) + ')</span>';
+}
+function ddComboHTML(p, c){
+  const id = "d|" + p.game + "|" + p.id + "|" + c.short;
+  const vsTD = c.bench === "TD";
+  return '<div class="combo" data-bench="' + c.bench + '"><div class="cl">' + esc(c.label) + (c.thin ? '<span class="tag hard">thin leg</span>' : "") +
+    '<span class="tag ' + (vsTD ? "easy" : "vsdd") + '">vs ' + c.bench + '</span>' + (vsTD ? '<span class="tag">≥ TD chance</span>' : "") + '</div>' +
+    '<div class="sub">DD ask ' + fmtC(ddAsk(p)) + ' × leg' + (c.legs.length > 1 ? "s " : " ") + c.legs.map(fmtC).join(" × ") + ' · naive product ' + fmtP(c.prod) +
+    (vsTD ? ' · TD ask ' + (c.fair != null ? fmtC(c.fair) : "not listed") : ' · DD ask ' + (c.fair != null ? fmtC(c.fair) : "no offer")) + '</div>' +
+    '<div class="tgt">' + (c.fair == null && vsTD ? '<span class="meta">No standalone TD listed; naive product ' + fmtP(c.prod) + ' is a rough floor.</span>' : targetText(c.fair, c.bench)) + '</div>' +
+    testerHTML(id, c.fair, "standalone " + c.bench + " ask", c.bench) + '</div>';
 }
 
 // ---------- data ----------
@@ -315,8 +401,9 @@ async function load(manual){
     state.data = d;
     fillGames();
     const td = (d.players || []).filter(p => p.td).length;
+    const dd = (d.players || []).filter(p => p.dd).length;
     const when = d.generated_utc ? fmtET(d.generated_utc, true) : "unknown time";
-    let msg = '<b>Snapshot ' + esc(when) + '</b> · ' + (d.games || []).length + ' game' + ((d.games || []).length === 1 ? "" : "s") + ' · ' + td + ' TD market' + (td === 1 ? "" : "s");
+    let msg = '<b>Snapshot ' + esc(when) + '</b> · ' + (d.games || []).length + ' game' + ((d.games || []).length === 1 ? "" : "s") + ' · ' + td + ' TD market' + (td === 1 ? "" : "s") + ' · ' + dd + ' DD market' + (dd === 1 ? "" : "s");
     if (d.error) msg = '<b>Snapshot unavailable:</b> ' + esc(d.error);
     else if (!(d.players || []).length) msg += '<br>No open NBA player markets yet.';
     else if (!td) msg += '<br>No triple-double markets open yet.';
@@ -335,12 +422,13 @@ document.querySelector(".tabs").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   state.tab = b.dataset.t;
   [...document.querySelectorAll(".tabs button")].forEach(x => x.classList.toggle("on", x === b));
-  $("thinWrap").style.display = state.tab === "juice" ? "" : "none";
+  $("thinWrap").style.display = (state.tab === "juice" || state.tab === "dd") ? "" : "none";
+  $("ddTdWrap").style.display = state.tab === "dd" ? "" : "none";
   $("easyWrap").style.display = state.tab === "byotd" ? "" : "none";
   $("tdOnlyWrap").style.display = state.tab === "byotd" ? "" : "none";
   render();
 });
-["game","thin","easy","tdOnly"].forEach(i => $(i).addEventListener("change", render));
+["game","thin","easy","tdOnly","ddTd"].forEach(i => $(i).addEventListener("change", render));
 $("q").addEventListener("input", render);
 $("refresh").addEventListener("click", () => load(true));
 $("list").addEventListener("click", e => {
@@ -365,7 +453,7 @@ $("list").addEventListener("change", e => {
   if (nb){ testerResult(nb); }
 });
 
-window.BYOTD = { kalshiFee, testQuote, maxHitQuote, product, juiceRows, byotdRows, state };
+window.BYOTD = { kalshiFee, testQuote, maxHitQuote, product, juiceRows, byotdRows, ddRows, state };
 load(false);
 })();
 </script>
